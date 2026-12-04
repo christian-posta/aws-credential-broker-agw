@@ -1,0 +1,21 @@
+# Account-specific state written by the scripts (IDs, ARNs, endpoint names)
+aws/.state.env
+aws/.tmp.*
+
+# Rendered configs and env files; local/generated holds temporary AWS credentials
+generated/
+
+# The mock SaaS's API key (local compose)
+local/mock-saas/search-api-key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+*.swp

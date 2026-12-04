@@ -1,0 +1,58 @@
+# yaml-language-server: $$schema=https://agentgateway.dev/schema/config
+#
+# Stand-in for two third-party SaaS APIs. A second agentgateway instance used only as a mock.
+#   /orders  accepts a Cognito access token with scope orders/read
+#   /search  accepts the static API key held by Credential Broker
+# Responses describe the caller but never echo the credential back.
+binds:
+- port: 4000
+  listeners:
+  - name: saas
+    protocol: HTTP
+    routes:
+    - name: orders
+      matches:
+      - path: { pathPrefix: /orders }
+      policies:
+        jwtAuth:
+          mode: strict
+          providers:
+          - issuer: ${COGNITO_ISSUER}
+            jwks:
+              url: ${COGNITO_ISSUER}/.well-known/jwks.json
+        authorization:
+          rules:
+          - require: 'jwt.scope == "orders/read"'
+        directResponse:
+          status: 200
+          headers:
+            content-type: '"application/json"'
+          bodyExpression: |
+            toJson({
+              "service": "orders",
+              "authenticated_as_oauth_client": jwt.client_id,
+              "scope": jwt.scope,
+              "orders": [{"id": "ord-1001", "total": 129.5}, {"id": "ord-1002", "total": 42.0}]
+            })
+    - name: search
+      matches:
+      - path: { pathPrefix: /search }
+      policies:
+        apiKey:
+          mode: strict
+          location: { header: { name: x-api-key } }
+          keys:
+          # Rendered as a literal environment reference. agentgateway expands it from the environment
+          # at load time. agentgateway logs its raw config at startup, so the key stays out of it.
+          - key: $${SEARCH_API_KEY}
+            metadata: { plan: research }
+        directResponse:
+          status: 200
+          headers:
+            content-type: '"application/json"'
+          bodyExpression: |
+            toJson({
+              "service": "search",
+              "authenticated_with_api_key": true,
+              "results": ["agent identity patterns", "credential brokering", "token exchange"]
+            })

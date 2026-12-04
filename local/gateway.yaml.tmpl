@@ -1,0 +1,161 @@
+# yaml-language-server: $$schema=https://agentgateway.dev/schema/config
+#
+# agentgateway as a credential proxy for AWS IAM Credential Broker (model 2: ABAC session tag).
+# Rendered by local/render.sh from aws/.state.env. Do not edit the rendered copy.
+#
+# Per request:
+#   1. jwtAuth          the agent presents an AWS-signed identity JWT (sts:GetWebIdentityToken, aud=agentgateway)
+#   2. extAuthz (HTTP)  agentgateway calls Credential Broker itself, SigV4-signed under
+#                       ${BROKER_ACCESS_ROLE} assumed with session tag agent=<agent id>.
+#                       IAM only allows providers tagged with that same agent.
+#   3. authorization    the gateway's own per-route allow list
+#   4. backendAuth      the credential is injected on the upstream request. The agent never sees it.
+frontendPolicies:
+  accessLog:
+    add:
+      agent: 'jwt.sub'
+      credential.provider: 'extauthz.provider'
+binds:
+- port: 3000
+  listeners:
+  - name: agents
+    protocol: HTTP
+    routes:
+
+    # --- billing-agent -> orders API (OAuth client credentials via Cognito) ---
+    - name: orders
+      matches:
+      - path: { pathPrefix: /orders }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        jwtAuth: &agentJwt
+          mode: strict
+          providers:
+          - issuer: ${AGENT_JWT_ISSUER}
+            audiences: [${AGENT_JWT_AUDIENCE}]
+            jwks:
+              url: ${AGENT_JWT_ISSUER}/.well-known/jwks.json
+        extAuthz:
+          conditional:
+          - condition: &ordersAllowed 'jwt.sub == "arn:aws:iam::${ACCOUNT_ID}:role/${PREFIX}-billing-agent"'
+            host: credentialbroker.${AWS_REGION}.api.aws:443
+            policies: &brokerCallPolicies
+              backendTLS: {}
+              backendAuth:
+                aws:
+                  serviceName: credentialbroker
+                  region: ${AWS_REGION}
+                  assumeRole:
+                    roleArn: arn:aws:iam::${ACCOUNT_ID}:role/${BROKER_ACCESS_ROLE}
+                    # The callout request does not carry the agent's JWT claims, so the agent id
+                    # rides on a header that agentgateway itself sets (addRequestHeaders below).
+                    sessionName: { expression: 'request.headers["x-agwcb-agent"]' }
+                    tags:
+                    - key: agent
+                      expression: 'request.headers["x-agwcb-agent"]'
+            includeRequestHeaders: [x-agwcb-none]
+            cache:
+              key: [ 'jwt.sub', '"orders"' ]
+              ttl: 'duration("300s")'
+              maxEntries: 1024
+            protocol:
+              http:
+                path: '"/oauth2/token"'
+                addRequestHeaders:
+                  ":method": '"POST"'
+                  content-type: '"application/json"'
+                  user-agent: '"agentgateway/1.7.0 credential-proxy"'
+                  x-agwcb-agent: &agentId 'jwt.sub.regexReplace("^arn:aws:iam::[0-9]+:role/", "")'
+                body: |
+                  {
+                    "credentialProviderArn": "${ORDERS_PROVIDER_ARN}",
+                    "grantType": "CLIENT_CREDENTIALS",
+                    "scopes": ["orders/read"]
+                  }
+                metadata:
+                  token: 'json(response.body).accessToken'
+                  provider: '"${PREFIX}-orders-oauth"'
+        authorization:
+          rules:
+          - require: *ordersAllowed
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }
+
+    # --- research-agent -> search API (static API key) ---
+    - name: search
+      matches:
+      - path: { pathPrefix: /search }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        jwtAuth: *agentJwt
+        extAuthz:
+          conditional:
+          - condition: &searchAllowed 'jwt.sub == "arn:aws:iam::${ACCOUNT_ID}:role/${PREFIX}-research-agent"'
+            host: credentialbroker.${AWS_REGION}.api.aws:443
+            policies: *brokerCallPolicies
+            includeRequestHeaders: [x-agwcb-none]
+            cache:
+              key: [ 'jwt.sub', '"search"' ]
+              ttl: 'duration("300s")'
+              maxEntries: 1024
+            protocol:
+              http:
+                path: '"/GetApiKey"'
+                addRequestHeaders:
+                  ":method": '"POST"'
+                  content-type: '"application/json"'
+                  user-agent: '"agentgateway/1.7.0 credential-proxy"'
+                  x-agwcb-agent: *agentId
+                body: '{"credentialProviderArn": "${SEARCH_PROVIDER_ARN}"}'
+                metadata:
+                  token: 'json(response.body).apiKey'
+                  provider: '"${PREFIX}-search-apikey"'
+        authorization:
+          rules:
+          - require: *searchAllowed
+        backendAuth:
+          key:
+            expression: 'extauthz.token'
+            location: { header: { name: x-api-key } }
+
+    # --- deliberately misconfigured: no gateway allow list, broker called for ANY agent ---
+    # Shows defense in depth: IAM still refuses the orders provider to anyone but billing-agent.
+    - name: orders-misconfigured
+      matches:
+      - path: { pathPrefix: /misconfigured/orders }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        urlRewrite:
+          path: { prefix: /orders }
+        jwtAuth: *agentJwt
+        extAuthz:
+          host: credentialbroker.${AWS_REGION}.api.aws:443
+          policies: *brokerCallPolicies
+          includeRequestHeaders: [x-agwcb-none]
+          protocol:
+            http:
+              path: '"/oauth2/token"'
+              addRequestHeaders:
+                ":method": '"POST"'
+                content-type: '"application/json"'
+                # Credential Broker's front end rejects requests with no User-Agent (HTML 403),
+                # and agentgateway's callout sends none by default.
+                user-agent: '"agentgateway/1.7.0 credential-proxy"'
+                x-agwcb-agent: *agentId
+              body: |
+                {
+                  "credentialProviderArn": "${ORDERS_PROVIDER_ARN}",
+                  "grantType": "CLIENT_CREDENTIALS",
+                  "scopes": ["orders/read"]
+                }
+              metadata:
+                token: 'json(response.body).accessToken'
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }

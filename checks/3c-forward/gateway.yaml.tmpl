@@ -1,0 +1,39 @@
+# C6 test: forward the agent's SigV4 signature to Credential Broker. No jwtAuth; no gateway AWS creds.
+binds:
+- port: 3000
+  listeners:
+  - name: c6
+    protocol: HTTP
+    routes:
+    - name: orders
+      matches:
+      - path: { pathPrefix: /orders }
+      backends:
+      - host: mock-saas:4000
+      policies:
+        extAuthz:
+          host: credentialbroker.us-west-2.api.aws:443
+          policies:
+            backendTLS: {}
+          includeRequestHeaders: [x-agwcb-none]
+          protocol:
+            http:
+              path: '"/oauth2/token"'
+              addRequestHeaders:
+                ":method": '"POST"'
+                content-type: '"application/json"'
+                user-agent: '"agentgateway/1.7.0 credential-proxy"'
+                x-amz-date: 'request.headers["x-agent-amz-date"]'
+                x-amz-security-token: 'request.headers["x-agent-amz-security-token"]'
+                authorization: 'request.headers["x-agent-amz-authorization"]'
+              # The gateway pins the exact bytes; the agent's signature covers them.
+              body: |
+                '{"credentialProviderArn":"${ORDERS_PROVIDER_ARN}","grantType":"CLIENT_CREDENTIALS","scopes":["orders/read"]}'
+              metadata:
+                token: 'json(response.body).accessToken'
+        requestHeaderModifier:
+          remove: [x-agent-amz-date, x-agent-amz-security-token, x-agent-amz-authorization]
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }

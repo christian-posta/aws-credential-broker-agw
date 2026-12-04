@@ -1,0 +1,22 @@
+# Local spike: agentgateway v1.7.0 (official image) + a mock SaaS (also agentgateway).
+services:
+  agentgateway:
+    image: cr.agentgateway.dev/agentgateway:v1.7.0
+    command: ["-f", "/config/gateway.yaml"]
+    volumes:
+      - ./generated/gateway.yaml:/config/gateway.yaml:ro
+    # Short-lived credentials for the agwcb-gateway role, written by up.sh.
+    env_file: ./generated/gateway-aws.env
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - "3300:3000"
+  mock-saas:
+    image: cr.agentgateway.dev/agentgateway:v1.7.0
+    command: ["-f", "/config/mock-saas.yaml"]
+    volumes:
+      - ./generated/mock-saas.yaml:/config/mock-saas.yaml:ro
+    # SEARCH_API_KEY, written by up.sh from local/mock-saas/search-api-key.
+    env_file: ./generated/mock-saas.env
+    ports:
+      - "4400:4000"

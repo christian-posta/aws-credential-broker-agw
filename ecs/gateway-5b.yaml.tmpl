@@ -1,0 +1,159 @@
+# yaml-language-server: $$schema=https://agentgateway.dev/schema/config
+#
+# agentgateway as a credential proxy, model 5b: the agent signs, the gateway sends (phase 3, design 3c).
+# ECS only. Rendered by ecs/30-model5b.sh. Do not edit the rendered copy.
+#
+# This gateway runs with NO AWS credentials (its task has no task role).
+#
+# Per request:
+#   1. jwtAuth          the agent's AWS-signed identity JWT, as in model 2. Used for the allow list and logs.
+#   2. extAuthz (HTTP)  only if the body the agent signed (x-agent-amz-body, base64) is exactly the broker
+#                       request this route allows: same fields and values, no extra or duplicate keys, no
+#                       escapes. Any JSON serialization is fine, so any AWS SDK can sign it (D25).
+#                       The gateway then sends the AGENT's SigV4 signature (x-agent-amz-* headers) and those
+#                       exact bytes through the Credential Broker VPC endpoint ${CB_VPCE_ID}.
+#                       IAM evaluates the agent's own role, which may call the broker only through that
+#                       endpoint (aws:SourceVpce). Only this gateway's security group can reach the endpoint.
+#   3. authorization    the gateway's own per-route allow list
+#   4. backendAuth      the credential is injected on the upstream request; the signature headers are
+#                       stripped. The agent never sees the credential.
+#
+# No extAuthz cache: every request needs a fresh agent signature (D20).
+#
+# The body check, per route: decode the header, parse it, compare the parsed object with the allowed
+# request, and require that the raw body without whitespace is as long as the parsed object written back
+# as compact JSON. The length check rejects duplicate keys (json() keeps the last one; the broker might
+# read the first) and escaped characters, which the comparison alone lets through (checks/3c-agent-body).
+# A failed check skips the broker call, and the authorization rule (the same expression) returns 403.
+# Note: agentgateway shell-expands the whole config, comments included, so nothing below uses a dollar
+# sign (no regex end anchors, no capture-group references).
+frontendPolicies:
+  accessLog:
+    add:
+      agent: 'jwt.sub'
+      # The access key id in the agent's signature; CloudTrail records the same id for the broker call.
+      # The signature headers are stripped before the upstream call, so on success the id comes from
+      # the extAuthz metadata (evaluated against the agent's request), otherwise from the header.
+      signer.accessKeyId: '"x-agent-amz-authorization" in request.headers ? request.headers["x-agent-amz-authorization"].regexReplace("^.*Credential=", "").regexReplace("/.*", "") : extauthz.signer'
+      credential.provider: 'extauthz.provider'
+binds:
+- port: 3000
+  listeners:
+  - name: agents
+    protocol: HTTP
+    routes:
+
+    # --- billing-agent -> orders API (OAuth client credentials via Cognito) ---
+    - name: orders
+      matches:
+      - path: { pathPrefix: /orders }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        jwtAuth: &agentJwt
+          mode: strict
+          providers:
+          - issuer: ${AGENT_JWT_ISSUER}
+            audiences: [${AGENT_JWT_AUDIENCE}]
+            jwks:
+              url: ${AGENT_JWT_ISSUER}/.well-known/jwks.json
+        extAuthz:
+          conditional:
+          - condition: &ordersAllowed 'jwt.sub == "arn:aws:iam::${ACCOUNT_ID}:role/${PREFIX}-billing-agent" && "x-agent-amz-body" in request.headers && string(base64Decode(request.headers["x-agent-amz-body"])).with(raw, json(raw).with(b, b == {"credentialProviderArn": "${ORDERS_PROVIDER_ARN}", "grantType": "CLIENT_CREDENTIALS", "scopes": ["orders/read"]} && size(raw.regexReplaceAll("\\s", "")) == size(toJson(b))))'
+            host: ${CB_VPCE_DNS}:443
+            policies: &brokerCallPolicies
+              backendTLS: {}
+              # The extAuthz callout's default timeout is 2 s (ext_authz.rs). Through the endpoint,
+              # an authenticated broker call took longer than that.
+              http:
+                requestTimeout: 10s
+            # Forward none of the agent's headers by default; the signature is copied explicitly below.
+            includeRequestHeaders: [x-agwcb-none]
+            protocol:
+              http:
+                path: '"/oauth2/token"'
+                addRequestHeaders: &forwardAgentSignature
+                  ":method": '"POST"'
+                  content-type: '"application/json"'
+                  user-agent: '"agentgateway/1.7.0 credential-proxy"'
+                  x-amz-date: 'request.headers["x-agent-amz-date"]'
+                  x-amz-security-token: 'request.headers["x-agent-amz-security-token"]'
+                  authorization: 'request.headers["x-agent-amz-authorization"]'
+                # The exact bytes the agent signed, already checked by the condition above.
+                body: &agentSignedBody 'base64Decode(request.headers["x-agent-amz-body"])'
+                metadata:
+                  token: 'json(response.body).accessToken'
+                  provider: '"${PREFIX}-orders-oauth"'
+                  signer: &signerKeyId 'request.headers["x-agent-amz-authorization"].regexReplace("^.*Credential=", "").regexReplace("/.*", "")'
+        authorization:
+          rules:
+          - require: *ordersAllowed
+        requestHeaderModifier: &stripAgentSignature
+          remove: [x-agent-amz-date, x-agent-amz-security-token, x-agent-amz-authorization, x-agent-amz-body]
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }
+
+    # --- research-agent -> search API (static API key) ---
+    - name: search
+      matches:
+      - path: { pathPrefix: /search }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        jwtAuth: *agentJwt
+        extAuthz:
+          conditional:
+          - condition: &searchAllowed 'jwt.sub == "arn:aws:iam::${ACCOUNT_ID}:role/${PREFIX}-research-agent" && "x-agent-amz-body" in request.headers && string(base64Decode(request.headers["x-agent-amz-body"])).with(raw, json(raw).with(b, b == {"credentialProviderArn": "${SEARCH_PROVIDER_ARN}"} && size(raw.regexReplaceAll("\\s", "")) == size(toJson(b))))'
+            host: ${CB_VPCE_DNS}:443
+            policies: *brokerCallPolicies
+            includeRequestHeaders: [x-agwcb-none]
+            protocol:
+              http:
+                path: '"/GetApiKey"'
+                addRequestHeaders: *forwardAgentSignature
+                body: *agentSignedBody
+                metadata:
+                  token: 'json(response.body).apiKey'
+                  provider: '"${PREFIX}-search-apikey"'
+                  signer: *signerKeyId
+        authorization:
+          rules:
+          - require: *searchAllowed
+        requestHeaderModifier: *stripAgentSignature
+        backendAuth:
+          key:
+            expression: 'extauthz.token'
+            location: { header: { name: x-api-key } }
+
+    # --- deliberately misconfigured: no gateway allow list, broker called for ANY agent ---
+    # IAM evaluates the signing agent's role, so it still refuses the orders provider to anyone
+    # but billing-agent.
+    - name: orders-misconfigured
+      matches:
+      - path: { pathPrefix: /misconfigured/orders }
+      backends:
+      - host: ${SAAS_HOST}
+      policies:
+        urlRewrite:
+          path: { prefix: /orders }
+        jwtAuth: *agentJwt
+        extAuthz:
+          host: ${CB_VPCE_DNS}:443
+          policies: *brokerCallPolicies
+          includeRequestHeaders: [x-agwcb-none]
+          protocol:
+            http:
+              path: '"/oauth2/token"'
+              addRequestHeaders: *forwardAgentSignature
+              # Not checked: this route has no allow list. IAM still limits the agent to its own providers.
+              body: *agentSignedBody
+              metadata:
+                token: 'json(response.body).accessToken'
+                signer: *signerKeyId
+        requestHeaderModifier: *stripAgentSignature
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }

@@ -1,0 +1,37 @@
+# Check C7: the gateway sends the body the agent signed (x-agent-amz-body, base64) only if it is
+# exactly the request this route allows. Same CEL as ecs/gateway-5b.yaml.tmpl, with the JWT part
+# replaced by true. No dollar signs anywhere (agentgateway shell-expands its config).
+binds:
+- port: 3000
+  listeners:
+  - protocol: HTTP
+    routes:
+    - name: orders
+      matches:
+      - path: { pathPrefix: /orders }
+      backends:
+      - host: c7-fake:8080
+      policies:
+        extAuthz:
+          conditional:
+          - condition: &ordersAllowed 'true && "x-agent-amz-body" in request.headers && string(base64Decode(request.headers["x-agent-amz-body"])).with(raw, json(raw).with(b, b == {"credentialProviderArn": "arn:aws:credentialbroker:us-west-2:111122223333:credentialproviderpool/p/credentialprovider/orders", "grantType": "CLIENT_CREDENTIALS", "scopes": ["orders/read"]} && size(raw.regexReplaceAll("\\s", "")) == size(toJson(b))))'
+            host: c7-fake:8080
+            includeRequestHeaders: [x-agwcb-none]
+            protocol:
+              http:
+                path: '"/oauth2/token"'
+                addRequestHeaders:
+                  ":method": '"POST"'
+                  content-type: '"application/json"'
+                body: 'base64Decode(request.headers["x-agent-amz-body"])'
+                metadata:
+                  token: 'json(response.body).accessToken'
+        authorization:
+          rules:
+          - require: *ordersAllowed
+        requestHeaderModifier:
+          remove: [x-agent-amz-body]
+        backendAuth:
+          key:
+            expression: '"Bearer " + extauthz.token'
+            location: { header: { name: authorization } }
