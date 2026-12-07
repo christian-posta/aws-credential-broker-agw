@@ -417,3 +417,7 @@ Phase 3 build findings (2026-12-02; details in D23):
 See [docs/plan.md](docs/plan.md). Phases 0 (local), 1 (ECS, model 2), and 3 (ECS, model 5b) are
 done. Phase 2 is dropped. Phase 2b (EKS with IAM agent and workload identity) and phase 4
 (AAuth) are optional.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
