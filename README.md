@@ -260,10 +260,48 @@ network or IAM can get around it, even though the agent can't:
   limited to the agent roles and the two broker actions would add a second check at the
   endpoint. Whether Credential Broker supports endpoint policies is untested.
 
-To enforce this beyond a demo, restrict who can attach `agwcb-gateway-5b` and who can change
-those rules. An SCP or permission boundary on ECS network configuration and on security group
-changes would do that. See "The network is part of the trust boundary" in
-[docs/trust-models.md](docs/trust-models.md).
+### Locking down the network for production
+
+Model 5b is only as strong as the controls on the endpoint's security group. The demo does not
+set up the controls below. Each one is marked with what is known about it.
+
+1. **Make the boundary an account boundary.** Put `agentgateway-5b` and the broker VPC endpoint
+   in a dedicated egress account or VPC, and run the agents in a different account. People who
+   can launch agent tasks then can't place one in the gateway's security group unless they also
+   have access to the egress account.
+   - **Untested:** whether Credential Broker honors `aws:SourceVpce` when the endpoint is owned by
+     a different account than the agent role. The demo tested a same-account endpoint only (C5b).
+     The [condition key reference](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
+     does not cover this case. The newer `aws:VpceAccount` key does not list Credential Broker,
+     and AWS warns that using it with unlisted services can give unintended results.
+2. **Restrict who can launch agent tasks.** IAM conditions can't restrict the security groups of a
+   task (checked 2026-12-07 in the
+   [ECS service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticcontainerservice.html)):
+   - There is no ECS condition key for security groups.
+   - `ecs:subnet` and `ecs:auto-assign-public-ip` exist, but only on `CreateService` and
+     `UpdateService`. `RunTask` and `StartTask` don't support them.
+
+   So restrict the actions themselves. Allow `ecs:RunTask`, `ecs:StartTask`, `ecs:CreateService`,
+   `ecs:UpdateService`, and `iam:PassRole` on the agent roles (with
+   `iam:PassedToService = ecs-tasks.amazonaws.com`) only for the deployment pipeline.
+3. **Restrict who can change the boundary.** Use SCPs so that only the platform team can:
+   - modify or delete the endpoint (`ec2:ModifyVpcEndpoint`, `ec2:DeleteVpcEndpoints`);
+   - change the endpoint's security group rules (`ec2:AuthorizeSecurityGroupIngress`,
+     `ec2:ModifySecurityGroupRules`, `ec2:RevokeSecurityGroupIngress`);
+   - change the agent roles' policies and tags (`iam:PutRolePolicy`, `iam:AttachRolePolicy`,
+     `iam:UpdateAssumeRolePolicy`, `iam:TagRole`, `iam:UntagRole`).
+4. **Detect a bypass.** Each broker call in CloudTrail records the signer's access key id and the
+   `vpcEndpointId`. The gateway logs the same access key id as `signer.accessKeyId` (verified on
+   ECS, see model 5b in [docs/trust-models.md](docs/trust-models.md)). A broker call through the
+   endpoint with no matching gateway log line means something other than the gateway used the
+   endpoint. Alert on it. Also alert on changes to the endpoint, its security group, and the
+   agent roles (EventBridge rules on the CloudTrail events above).
+5. **Add an endpoint policy, if Credential Broker supports one.** Limit it to the agent roles,
+   `GetOAuthToken` and `GetApiKey`, and the pool's providers. **Untested.** It adds a check at the
+   endpoint, but it does not stop an agent task that runs in the gateway's security group: that
+   task is an allowed agent role.
+
+See also "The network is part of the trust boundary" in [docs/trust-models.md](docs/trust-models.md).
 
 ### What the model 5b demo shows
 
