@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 810" width="1020" height="810" role="img" aria-label="Model 2 request flow: the agent sends only an AWS-signed JWT; the gateway assumes agwcb-credbroker-access with the session tag agent=agwcb-billing-agent, calls Credential Broker, where IAM matches that tag against the provider's tag, and injects the token into the upstream request. The token never reaches the agent.">
+<style>
+text{white-space:pre;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2328}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.n{font-size:12px}.mu{fill:#59636e}.b{font-weight:600}.t{font-size:16px;font-weight:600}
+.h{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#8c959f}.note{fill:#ffffff;stroke:#8c959f;stroke-dasharray:3 3}
+.ln{stroke:#1f2328;stroke-width:1.25;fill:none}.ret{stroke-dasharray:5 4}.life{stroke:#8c959f;stroke-dasharray:4 5}
+.cr{stroke:#0969da;stroke-width:2;fill:none}.crt{fill:#0969da}
+.ah{fill:#1f2328}.ahc{fill:#0969da}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}.mu{fill:#9198a1}.h{stroke:#0d1117}.bg{fill:#0d1117}
+.box{fill:#161b22;stroke:#656c76}.note{fill:#0d1117;stroke:#656c76}
+.ln{stroke:#e6edf3}.life{stroke:#656c76}.ah{fill:#e6edf3}
+.cr{stroke:#4493f8}.crt{fill:#4493f8}.ahc{fill:#4493f8}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ahc"/></marker>
+</defs>
+<rect class="bg" width="1020" height="810"/>
+<text x="20" y="28" class="t">Model 2: the gateway calls the broker for the agent (steps 2–3)</text>
+
+<!-- participants -->
+<rect class="box" x="10" y="44" width="180" height="52" rx="6"/>
+<text x="100" y="66" text-anchor="middle" class="b">billing-agent task</text>
+<text x="100" y="84" text-anchor="middle" class="m mu">role agwcb-billing-agent</text>
+<rect class="box" x="230" y="44" width="160" height="52" rx="6"/>
+<text x="310" y="75" text-anchor="middle" class="b">AWS STS</text>
+<rect class="box" x="440" y="44" width="180" height="52" rx="6"/>
+<text x="530" y="66" text-anchor="middle" class="b">agentgateway</text>
+<text x="530" y="84" text-anchor="middle" class="m mu">role agwcb-gateway</text>
+<rect class="box" x="660" y="44" width="180" height="52" rx="6"/>
+<text x="750" y="66" text-anchor="middle" class="b">Credential Broker</text>
+<text x="750" y="84" text-anchor="middle" class="n mu">IAM checks each call</text>
+<rect class="box" x="870" y="44" width="130" height="52" rx="6"/>
+<text x="935" y="66" text-anchor="middle" class="b">mock SaaS</text>
+<text x="935" y="84" text-anchor="middle" class="n mu">orders API</text>
+
+<line class="life" x1="100" y1="96" x2="100" y2="760"/>
+<line class="life" x1="310" y1="96" x2="310" y2="760"/>
+<line class="life" x1="530" y1="96" x2="530" y2="760"/>
+<line class="life" x1="750" y1="96" x2="750" y2="760"/>
+<line class="life" x1="935" y1="96" x2="935" y2="760"/>
+
+<!-- 1, 2: the agent's identity -->
+<line class="ln" x1="100" y1="150" x2="310" y2="150" marker-end="url(#a)"/>
+<text x="205" y="127" text-anchor="middle" class="h">1  GetWebIdentityToken</text>
+<text x="205" y="142" text-anchor="middle" class="n mu h">aud = agentgateway</text>
+
+<line class="ln ret" x1="310" y1="206" x2="100" y2="206" marker-end="url(#a)"/>
+<text x="205" y="183" text-anchor="middle" class="h">2  JWT signed by AWS</text>
+<text x="205" y="198" text-anchor="middle" class="n mu h">sub = the agent's role ARN</text>
+
+<!-- 3: the request -->
+<line class="ln" x1="100" y1="262" x2="530" y2="262" marker-end="url(#a)"/>
+<text x="315" y="239" text-anchor="middle" class="h">3  GET /orders</text>
+<text x="315" y="254" text-anchor="middle" class="m h">Authorization: Bearer &lt;JWT&gt;</text>
+
+<rect class="note" x="440" y="276" width="180" height="46" rx="4"/>
+<text x="530" y="295" text-anchor="middle" class="n">verify JWT (AWS's keys)</text>
+<text x="530" y="313" text-anchor="middle" class="n">allow list: billing-agent ✓</text>
+
+<!-- 4, 5: the tagged session -->
+<line class="ln" x1="530" y1="384" x2="310" y2="384" marker-end="url(#a)"/>
+<text x="420" y="346" text-anchor="middle" class="h">4  AssumeRole</text>
+<text x="420" y="361" text-anchor="middle" class="m h">agwcb-credbroker-access</text>
+<text x="420" y="376" text-anchor="middle" class="m h">tag agent=agwcb-billing-agent</text>
+
+<line class="ln ret" x1="310" y1="430" x2="530" y2="430" marker-end="url(#a)"/>
+<text x="420" y="422" text-anchor="middle" class="h">5  credentials for that session</text>
+
+<!-- 6: the broker call -->
+<line class="ln" x1="530" y1="486" x2="750" y2="486" marker-end="url(#a)"/>
+<text x="640" y="463" text-anchor="middle" class="h">6  POST /oauth2/token</text>
+<text x="640" y="478" text-anchor="middle" class="n mu h">signed (SigV4) as that session</text>
+
+<rect class="note" x="660" y="500" width="180" height="46" rx="4"/>
+<text x="750" y="519" text-anchor="middle" class="n">IAM: provider's agent tag</text>
+<text x="750" y="537" text-anchor="middle" class="n">= session's agent tag ✓</text>
+
+<!-- 7, 8: the credential -->
+<line class="cr ret" x1="750" y1="592" x2="530" y2="592" marker-end="url(#c)"/>
+<text x="640" y="569" text-anchor="middle" class="crt h">7  access token</text>
+<text x="640" y="584" text-anchor="middle" class="n mu h">cached 5 min per agent</text>
+
+<line class="cr" x1="530" y1="648" x2="935" y2="648" marker-end="url(#c)"/>
+<text x="640" y="625" text-anchor="middle" class="crt h">8  GET /orders</text>
+<text x="640" y="640" text-anchor="middle" class="m crt h">Authorization: Bearer &lt;token&gt;</text>
+
+<!-- 9, 10: the response -->
+<line class="ln ret" x1="935" y1="696" x2="530" y2="696" marker-end="url(#a)"/>
+<text x="842" y="688" text-anchor="middle" class="h">9  200 + orders</text>
+
+<line class="ln ret" x1="530" y1="740" x2="100" y2="740" marker-end="url(#a)"/>
+<text x="315" y="732" text-anchor="middle" class="h">10  200 + orders, never the token</text>
+
+<text x="20" y="792" class="n mu">Blue: the credential. The agent sends only its JWT. The gateway names the agent in a session tag, and IAM compares that tag with the provider's.</text>
+</svg>

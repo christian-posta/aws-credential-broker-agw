@@ -412,7 +412,8 @@ below has been tested in the account yet.
 
 ## D24. Manual walkthrough through ECS Exec into an agent task
 
-- **Decision (2026-12-02):** the hands-on walkthrough (`docs/walkthrough-5b.md`) runs in a shell
+- **Decision (2026-12-02):** the hands-on walkthrough (`docs/walkthrough-5b.md`, since D26
+  `docs/walkthrough.md`) runs in a shell
   inside a real agent task, opened with `ecs/agent-shell.sh` (ECS Exec).
 - **Why:** the gateways are reachable only from the agents' security group, and the agent's
   identity is its task role. A laptop that assumes the agent role would be a different session in
@@ -425,8 +426,9 @@ below has been tested in the account yet.
     needs) to the agent's role. It gives no AWS data-plane access. `ecs/99-teardown.sh` removes it.
 - **Not possible:** a shell in the gateway. The agentgateway image has no shell.
 - **Verified:** every command in Parts 2–3 was run in a billing-agent task (a throwaway task
-  definition with the commands appended) and matched the documented results. The interactive
-  ECS Exec path itself hasn't been tried, because the Session Manager plugin isn't installed here.
+  definition with the commands appended) and matched the documented results. ECS Exec itself was
+  first used on 2026-12-04, by `walkthrough.sh` (D26); the interactive shell of `agent-shell.sh`
+  hasn't been tried.
 
 ## D25. Model 5b: the gateway sends the body the agent signed, after checking its fields
 
@@ -491,3 +493,111 @@ below has been tested in the account yet.
 - **Cost:** the agent sends one more header (about 270 bytes for orders). The gateway config holds
   each route's allowed request as a CEL map instead of a byte string.
 - **Status:** built and verified.
+
+## D26. One entry script: `walkthrough.sh`
+
+- **Decision:** `./walkthrough.sh` at the repo root is the one command to use. It has subcommands
+  `status`, `up`, `reset`, `down [--all]`, `logs 2|5b`, `trail`, and with no subcommand it runs a
+  guided walkthrough of both models (steps 1–8). The numbered scripts stay; `walkthrough.sh` calls
+  them. It is modeled on the confidential-injector POC's `demo/walkthrough.sh`: each command is
+  shown with a title and what to look for, then runs on Enter (s skips, q quits; `--yes` runs
+  without stopping).
+- **Why:** reviewing the demo meant knowing which of ten scripts to run, in what order, and
+  whether something was already deployed. The walkthrough also gives model 2 a step-by-step path,
+  which only model 5b had (`docs/walkthrough-5b.md`).
+- **`up` only runs what is missing.** `status` checks each piece (IAM roles, Cognito, providers,
+  the search key secret, cluster and network, the three services, the endpoint and the agent
+  roles' model 5b policy and tag, and whether the registered agent task definitions match
+  `ecs/taskdefs.py`). `up` runs the scripts for the missing pieces, in order, starts services that
+  are scaled to 0, and re-registers out-of-date agent task definitions. It never re-runs
+  `aws/35-search-key.sh` when the key exists, because that script rotates the key.
+- **`reset`:** stops agent tasks, removes `ecs-exec-shell` from the agent roles, and restarts both
+  gateways. The restart matters for model 2: its `extAuthz` cache keeps each agent's credential,
+  and denials, for 5 minutes, so a second run would otherwise skip the broker calls (and their
+  CloudTrail events).
+- **Running commands as an agent.** The agent must be inside the VPC, in the agents' security
+  group, with its own task role.
+  - With the Session Manager plugin: one task per agent that stays up for an hour
+    (`--started-by agwcb-wt-<agent>`), and each command is an ECS Exec session in it, as in D24.
+    The command is passed base64-encoded, and the session sources `/tmp/agent-env.sh` (the task's
+    environment, written at task start, in case Exec sessions don't inherit it) and
+    `/tmp/agent-lib.sh`.
+  - Without the plugin: a one-off task per command. The agent task definition now runs `AGENT_CMD`
+    (bash, from a container override) after its steps. Output comes back from CloudWatch. About a
+    minute per command.
+  - Alternatives not chosen: a task that polls a queue or bucket for commands (gives the agent role
+    permissions it doesn't need); running agent commands on the laptop under the agent's role
+    (not inside the VPC, so model 5b's network control can't be shown).
+- **The doc:** `docs/walkthrough.md` replaces `docs/walkthrough-5b.md` and covers both models. It
+  uses the script's step and command numbers, shows each command exactly as the script runs it, and
+  explains more than the script's one-line "look for". The script prints `More: docs/walkthrough.md
+  → "Step N"` under each step. To keep the two from drifting, `./walkthrough.sh check-doc` lists
+  every command the script would run (a dry run) and checks that the doc has it, word for word,
+  under the same number. Alternative not chosen: generating the doc from the script, which can't
+  drift but puts every explanation into shell strings. Material the script doesn't run (signing the
+  Host with a port, a live log tail) is under "Going further".
+- **Also changed:** a `claims` helper in the agent (decodes a JWT); `aws/10-iam.sh` stops if
+  `OPERATOR_ROLE_PATTERN` is empty, so a failed SSO lookup can't write an empty trust condition.
+- **Verified (2026-12-04):** `status` found the agent task definitions out of date; `up`
+  re-registered only those. Steps 1–8 ran with `--yes` (as one-off tasks, four runs in parallel);
+  every command matched its "look for", after these corrections: log routes are named
+  `default/<route>`, the broker's denial reaches the agent as `{"Message":"User: … is not
+  authorized…"}` with no exception name, the JWT also carries `principal_tags`, and `trail` now
+  prints the access key id. 7.9 (replay, ≈7 min) was not rerun; its 2026-12-02 result is in the
+  doc. `check-doc`: 40 commands, all match, and it reports a changed command, a missing heading,
+  and an extra heading.
+- **ECS Exec, verified (2026-12-04, after the plugin was installed):** the whole walkthrough
+  (`--yes --all`, steps 1–8 including boto3 and the replay) ran over ECS Exec in 14m40s, every
+  command as expected. Agent commands take seconds once the shell task is up (about 40 s to start).
+  Two things had to change:
+  - The plugin ends the session as soon as its input reaches EOF, so with input closed a command
+    is cut off after its first output (a 30-second test returned only its first line). The script
+    now gives the session an input that stays open and sends nothing (a `sleep` on a descriptor the
+    script opens itself), and closes it when the command ends.
+  - The first version of that ran the `sleep` inside the pipeline. `$!` didn't name it, so it
+    outlived the command and held the output pipe open, which hung any run piped into another
+    command. Opening it with `exec {fd}< <(…)` gives the script its pid; no `sleep` is left after a
+    full run.
+  - The plugin's own lines ("Starting session…", "Exiting session…", and the blank lines around
+    them) are filtered out; the command's own blank lines are kept.
+  - A shell task stops after an hour (`AGENT_HOLD`). A run that reused the shell tasks of an earlier
+    run hung in 7.9: the billing-agent task reached its hour six minutes into the replay, and the
+    ECS Exec session didn't end when the task stopped. A shell task is now reused only if it has at
+    least 15 minutes left (the longest command takes about 7); otherwise a new one is started, and
+    the old one stops by itself.
+- **Replay rerun (7.9, 2026-12-04):** `200` at 0–4 minutes, `403` at 5 and 6, the same as on
+  2026-12-02.
+- **Status:** built and verified, both with one-off tasks and over ECS Exec.
+
+## D27. Diagrams: hand-written SVG in `docs/diagrams/`
+
+- **Decision:** four diagrams, embedded in `docs/walkthrough.md` at the start of steps 3, 4, 6 and 7:
+  the request flow for each model (`model-2-flow.svg`, `model-5b-flow.svg`) and, for each model,
+  which check stops each attempt in the "break it" step (`model-2-checks.svg`,
+  `model-5b-checks.svg`). Each attempt is labeled with its walkthrough step number. A fifth,
+  `model-5b-network.svg` (step 5 and the README's model 5b section), shows the security groups and
+  the endpoint, with the README text on what the endpoint does and doesn't stop: it stops the
+  agent, but not someone who can launch an agent task in `agwcb-gateway-5b` or change the endpoint's
+  security group or the agent roles' policy. No endpoint policy is set; whether Credential Broker
+  supports one is untested.
+- **Why:** the flows and the checks are the two things the prose makes you assemble yourself.
+  Plain SVG renders on GitHub and in editors with no build step. Mermaid was ruled out (preference).
+  Each file switches colors with `prefers-color-scheme`, so it reads in light and dark mode.
+- **Source of the results shown:** `walkthrough.log` (the 2026-12-05 run) and the "look for" lines.
+  The 7.9 card says "signature too old" for the 403 after 5 minutes; the replay prints only the
+  status code, so the broker's exact message wasn't captured.
+
+## D28. Show the client's burden in model 5b with complete clients
+
+- **Decision:** step 6 of `docs/walkthrough.md` explains each header the model 5b agent sends,
+  and shows complete Python clients for both models side by side (`ecs/client_model2.py`,
+  `ecs/client_model5b.py`), with a table of what model 5b adds for the client.
+- **Why:** readers compare model 5b with model 2 on how much work it puts on the agent. The shell
+  helpers (`sign_headers`, `sdk_headers`) hide that work.
+- **Clients:** standard library HTTP plus boto3 1.44.18. The model 2 client is about 5 lines of
+  logic: JWT, then one call. The model 5b client adds a broker client pointed at the endpoint, a
+  `before-send` hook that captures the signed request and stops it, and four headers. The demo
+  scripts don't use these files. Their code is copied into the walkthrough word for word.
+- **Verified (2026-12-07):** both ran in a one-off billing-agent task (`AGENT_CMD`, after
+  `sdk_setup`) and printed the orders response, exit 0.
+- **Not tested:** signing without sending in SDKs other than boto3.

@@ -22,7 +22,7 @@ Not scripted, run once by hand (recorded in D20 and D21):
   denial, because a duplicated `content-type` header broke the signature. That bug is fixed in
   the script.
 - **C5c replay:** the same signed request sent twice, 30 s apart, returned 200 both times. The
-  window was measured later (2026-12-02, `docs/walkthrough-5b.md` step 3.8): accepted at 0–4 min,
+  window was measured later (2026-12-02, `docs/walkthrough-5b.md` step 3.8, now `docs/walkthrough.md` 7.9): accepted at 0–4 min,
   rejected from 5 min.
 - **D21:** different IAM principals got the same cached token for the same provider and scopes.
 

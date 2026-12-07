@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 372" width="1020" height="372" role="img" aria-label="Model 2, where each attempt in step 4 is stopped: no JWT at the gateway's JWT check (401); research-agent asking for /orders at the gateway's allow list (403, broker not called); research-agent on a route with no allow list at IAM's tag check (AccessDeniedException). Going straight to the API times out; calling the broker with the agent's own role is denied by IAM.">
+<style>
+text{white-space:pre;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2328}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.n{font-size:12px}.mu{fill:#59636e}.b{font-weight:600}.t{font-size:16px;font-weight:600}
+.h{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#8c959f}.grp{fill:none;stroke:#8c959f;stroke-dasharray:6 4}
+.ln{stroke:#1f2328;stroke-width:1.25;fill:none}.ah{fill:#1f2328}
+.no{fill:#cf222e}.wall{stroke:#cf222e;stroke-width:4}.ok{fill:#1a7f37}
+.nob{fill:#cf222e;fill-opacity:.07;stroke:#cf222e;stroke-opacity:.55}
+.okb{fill:#1a7f37;fill-opacity:.07;stroke:#1a7f37;stroke-opacity:.55}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}.mu{fill:#9198a1}.h{stroke:#0d1117}.bg{fill:#0d1117}
+.box{fill:#161b22;stroke:#656c76}.grp{stroke:#656c76}.ln{stroke:#e6edf3}.ah{fill:#e6edf3}
+.no{fill:#f85149}.wall{stroke:#f85149}.ok{fill:#3fb950}
+.nob{fill:#f85149;stroke:#f85149}.okb{fill:#3fb950;stroke:#3fb950}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker>
+</defs>
+<rect class="bg" width="1020" height="372"/>
+<text x="20" y="28" class="t">Model 2: where each attempt is stopped (step 4)</text>
+
+<!-- the request path -->
+<rect class="grp" x="208" y="40" width="390" height="92" rx="8"/>
+<text x="220" y="57" class="n mu">agentgateway</text>
+<rect class="grp" x="618" y="40" width="194" height="92" rx="8"/>
+<text x="630" y="57" class="n mu">Credential Broker</text>
+
+<rect class="box" x="20" y="70" width="160" height="48" rx="6"/>
+<text x="100" y="89" text-anchor="middle" class="b">agent</text>
+<text x="100" y="107" text-anchor="middle" class="n mu">billing or research</text>
+<rect class="box" x="220" y="70" width="170" height="48" rx="6"/>
+<text x="305" y="89" text-anchor="middle" class="b">JWT valid?</text>
+<text x="305" y="107" text-anchor="middle" class="m mu">jwtAuth</text>
+<rect class="box" x="415" y="70" width="170" height="48" rx="6"/>
+<text x="500" y="89" text-anchor="middle" class="b">agent allowed?</text>
+<text x="500" y="107" text-anchor="middle" class="n mu">per-route allow list</text>
+<rect class="box" x="630" y="70" width="170" height="48" rx="6"/>
+<text x="715" y="89" text-anchor="middle" class="b">tags match?</text>
+<text x="715" y="107" text-anchor="middle" class="n mu">IAM, on the gateway's call</text>
+<rect class="box" x="840" y="70" width="150" height="48" rx="6"/>
+<text x="915" y="89" text-anchor="middle" class="b">mock SaaS</text>
+<text x="915" y="107" text-anchor="middle" class="n mu">credential injected</text>
+
+<line class="ln" x1="180" y1="94" x2="220" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="390" y1="94" x2="415" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="585" y1="94" x2="630" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="800" y1="94" x2="840" y2="94" marker-end="url(#a)"/>
+
+<!-- stopped at each check -->
+<rect class="nob" x="220" y="150" width="170" height="46" rx="5"/>
+<text x="232" y="169" class="n"><tspan class="b">4.4</tspan>  no JWT</text>
+<text x="232" y="187" class="n no">401 authentication failed</text>
+
+<rect class="nob" x="415" y="150" width="170" height="46" rx="5"/>
+<text x="427" y="169" class="n"><tspan class="b">4.1</tspan>  research → /orders</text>
+<text x="427" y="187" class="n no">403, broker not called</text>
+
+<rect class="nob" x="630" y="150" width="170" height="64" rx="5"/>
+<text x="642" y="169" class="n"><tspan class="b">4.2</tspan>  research-agent on a</text>
+<text x="642" y="187" class="n">route with no allow list</text>
+<text x="642" y="205" class="n no">403 AccessDenied</text>
+
+<rect class="okb" x="830" y="150" width="170" height="82" rx="5"/>
+<text x="842" y="169" class="n ok b">200</text>
+<text x="842" y="187" class="n"><tspan class="b">3.1</tspan>  billing, /orders</text>
+<text x="842" y="205" class="n"><tspan class="b">3.2</tspan>  research, /search</text>
+<text x="842" y="223" class="n"><tspan class="b">4.3</tspan>  billing, no-list route</text>
+
+<!-- going around the gateway -->
+<polyline class="ln" points="100,118 100,320 699,320" marker-end="url(#a)"/>
+<line class="ln" x1="100" y1="262" x2="889" y2="262" marker-end="url(#a)"/>
+
+<line class="wall" x1="895" y1="248" x2="895" y2="276"/>
+<text x="116" y="254" class="h"><tspan class="b">4.5</tspan>  straight to the API</text>
+<text x="885" y="282" text-anchor="end" class="n no h">timeout: only the gateways may connect</text>
+
+<line class="wall" x1="705" y1="306" x2="705" y2="334"/>
+<text x="116" y="312" class="h"><tspan class="b">4.6</tspan>  call the broker with the agent's own role</text>
+<text x="695" y="340" text-anchor="end" class="n no h">AccessDenied: the role has no broker permission</text>
+</svg>

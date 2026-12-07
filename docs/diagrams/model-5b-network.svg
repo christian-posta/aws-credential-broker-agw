@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 440" width="1020" height="440" role="img" aria-label="Model 5b network: the agent task (security group agwcb-agents) reaches agentgateway-5b on port 3000; agentgateway-5b (security group agwcb-gateway-5b) reaches the Credential Broker VPC endpoint on 443, whose security group admits only agentgateway-5b. Requests through the endpoint carry aws:SourceVpce and are allowed. The agent connecting to the endpoint directly times out (7.7); the agent calling the public endpoint reaches the broker without aws:SourceVpce and IAM denies it (7.8).">
+<style>
+text{white-space:pre;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2328}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.n{font-size:12px}.mu{fill:#59636e}.b{font-weight:600}.t{font-size:16px;font-weight:600}
+.h{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#8c959f}.sg{fill:none;stroke:#8c959f;stroke-dasharray:6 4}
+.vpc{fill:none;stroke:#8c959f;stroke-width:1.5}
+.ln{stroke:#1f2328;stroke-width:1.25;fill:none}.ah{fill:#1f2328}
+.no{fill:#cf222e}.wall{stroke:#cf222e;stroke-width:4}.ok{fill:#1a7f37}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}.mu{fill:#9198a1}.h{stroke:#0d1117}.bg{fill:#0d1117}
+.box{fill:#161b22;stroke:#656c76}.sg{stroke:#656c76}.vpc{stroke:#656c76}.ln{stroke:#e6edf3}.ah{fill:#e6edf3}
+.no{fill:#f85149}.wall{stroke:#f85149}.ok{fill:#3fb950}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker>
+</defs>
+<rect class="bg" width="1020" height="440"/>
+<text x="20" y="28" class="t">Model 5b: the only network path to the broker endpoint (5.3, 7.7, 7.8)</text>
+
+<!-- the VPC and its security groups -->
+<rect class="vpc" x="20" y="46" width="700" height="324" rx="10"/>
+<text x="34" y="66" class="n mu">VPC (the account's default VPC, us-west-2)</text>
+
+<rect class="sg" x="40" y="80" width="180" height="108" rx="6"/>
+<text x="52" y="98" class="m mu">SG agwcb-agents</text>
+<rect class="box" x="55" y="112" width="150" height="58" rx="6"/>
+<text x="130" y="136" text-anchor="middle" class="b">billing-agent task</text>
+<text x="130" y="154" text-anchor="middle" class="n mu">has the key, signs</text>
+
+<rect class="sg" x="270" y="80" width="180" height="108" rx="6"/>
+<text x="282" y="98" class="m mu">SG agwcb-gateway-5b</text>
+<rect class="box" x="285" y="112" width="150" height="58" rx="6"/>
+<text x="360" y="136" text-anchor="middle" class="b">agentgateway-5b</text>
+<text x="360" y="154" text-anchor="middle" class="n mu">no AWS keys, sends</text>
+
+<rect class="sg" x="500" y="80" width="200" height="108" rx="6"/>
+<text x="512" y="98" class="m mu">SG agwcb-cb-vpce</text>
+<rect class="box" x="515" y="112" width="170" height="58" rx="6"/>
+<text x="600" y="136" text-anchor="middle" class="b">broker VPC endpoint</text>
+<text x="600" y="154" text-anchor="middle" class="n mu">443 from gateway-5b only</text>
+
+<line class="ln" x1="205" y1="141" x2="285" y2="141" marker-end="url(#a)"/>
+<text x="245" y="133" text-anchor="middle" class="n h">:3000</text>
+<line class="ln" x1="435" y1="141" x2="515" y2="141" marker-end="url(#a)"/>
+<text x="475" y="133" text-anchor="middle" class="n h">:443</text>
+
+<!-- through the endpoint: allowed -->
+<line class="ln" x1="685" y1="141" x2="790" y2="141" marker-end="url(#a)"/>
+<text x="740" y="133" text-anchor="middle" class="n h">PrivateLink</text>
+
+<!-- the broker -->
+<rect class="box" x="790" y="80" width="210" height="290" rx="6"/>
+<text x="895" y="102" text-anchor="middle" class="b">Credential Broker</text>
+<text x="802" y="137" class="n">through the endpoint:</text>
+<text x="802" y="155" class="n ok">aws:SourceVpce = vpce-… ✓</text>
+<text x="802" y="212" class="n mu">agent role's policy: own</text>
+<text x="802" y="230" class="n mu">providers only, and only</text>
+<text x="802" y="248" class="n mu">with aws:SourceVpce = the</text>
+<text x="802" y="266" class="n mu">endpoint (set by AWS)</text>
+<text x="802" y="314" class="n">from the internet:</text>
+<text x="802" y="332" class="n no">no aws:SourceVpce</text>
+<text x="802" y="350" class="n no">AccessDeniedException</text>
+
+<!-- 7.7: straight to the endpoint -->
+<polyline class="ln" points="130,170 130,232 600,232 600,202" marker-end="url(#a)"/>
+<line class="wall" x1="580" y1="196" x2="620" y2="196"/>
+<text x="146" y="224" class="h"><tspan class="b">7.7</tspan>  connect to the endpoint directly</text>
+<text x="146" y="250" class="n no h">timeout: its SG admits only agentgateway-5b</text>
+
+<!-- 7.8: the public endpoint -->
+<polyline class="ln" points="130,232 130,320 788,320" marker-end="url(#a)"/>
+<text x="146" y="312" class="h"><tspan class="b">7.8</tspan>  credentialbroker.us-west-2.api.aws, with its own role</text>
+<text x="146" y="338" class="n mu h">private DNS is off: the public name still means the public endpoint</text>
+
+<text x="20" y="400" class="n mu">The endpoint's security group checks where a connection comes from; IAM's aws:SourceVpce checks which way the request came in.</text>
+<text x="20" y="420" class="n mu">A task's security groups are chosen by whoever launches it, not by the agent.</text>
+</svg>

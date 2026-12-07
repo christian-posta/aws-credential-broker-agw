@@ -5,7 +5,7 @@
 #
 # The task runs the normal agent task definition with no steps, and stays up for the given time.
 # Inside, `. /tmp/agent-lib.sh` gives the helpers jwt, broker_req, sign_headers, and sdk_headers. See
-# docs/walkthrough-5b.md.
+# docs/walkthrough.md.
 #
 # ECS Exec needs:
 #   - the Session Manager plugin on this machine (brew install --cask session-manager-plugin)

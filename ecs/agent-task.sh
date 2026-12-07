@@ -1,6 +1,7 @@
 # Runs inside an agent task. Embedded in the agent task definitions by ecs/taskdefs.py, which writes
 # it to /tmp/agent-lib.sh and sources it. In a shell (ecs/agent-shell.sh), `. /tmp/agent-lib.sh`
-# with STEPS empty defines the helpers (jwt, broker_req, sign_headers, sdk_headers) without running anything.
+# with STEPS empty defines the helpers (jwt, claims, broker_req, sign_headers, sdk_headers, http, redact)
+# without running anything.
 # The task role IS the agent identity; no credentials are passed in.
 # STEPS is a space-separated list of kind:arg
 #   whoami:-      print the task's IAM session
@@ -24,6 +25,9 @@ redact() { sed -E 's/("(accessToken|apiKey)" *: *")[^"]+/\1<redacted>/g'; }
 jwt() {
 	aws sts get-web-identity-token --audience "$AGENT_JWT_AUDIENCE" --signing-algorithm ES384 \
 		--duration-seconds 300 --query WebIdentityToken --output text
+}
+claims() { # claims [JWT] (or from stdin) -> the JWT's payload, as indented JSON
+	python3 -I -c 'import base64,json,sys; p=sys.argv[1].split(".")[1]; print(json.dumps(json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4))),indent=2))' "${1:-$(cat)}"
 }
 broker_req() { # broker_req /route -> "BROKER_PATH BODY": the broker call the gateway makes for that route
 	case $1 in

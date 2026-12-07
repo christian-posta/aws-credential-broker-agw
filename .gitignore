@@ -19,3 +19,6 @@ venv/
 .idea/
 .vscode/
 *.swp
+
+# Output of a walkthrough run, for review (account ids, task ids)
+walkthrough.log

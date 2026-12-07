@@ -96,12 +96,16 @@ elif kind == "agent":
     signer = open(os.path.join(here, "sigv4_sign.py")).read()
     sdk_signer = open(os.path.join(here, "sdk_sign.py")).read()
     # The agent script goes to /tmp/agent-lib.sh too, so an ECS Exec shell can source its helpers.
-    # AGENT_HOLD (seconds) keeps the task up for ecs/agent-shell.sh.
+    # /tmp/agent-env.sh keeps the task's environment for ECS Exec sessions. AGENT_CMD (bash) runs after
+    # the steps: walkthrough.sh uses it to run one command as the agent when ECS Exec isn't available.
+    # AGENT_HOLD (seconds) keeps the task up for ecs/agent-shell.sh and walkthrough.sh.
     script = ("cat >/tmp/sigv4_sign.py <<'SIGNER_EOF'\n" + signer + "SIGNER_EOF\n"
               + "cat >/tmp/sdk_sign.py <<'SDK_SIGNER_EOF'\n" + sdk_signer + "SDK_SIGNER_EOF\n"
               + "cat >/tmp/agent-lib.sh <<'AGENT_EOF'\n" + open(os.path.join(here, "agent-task.sh")).read()
               + "AGENT_EOF\n"
               + "set -u\n. /tmp/agent-lib.sh\n"
+              + "export -p >/tmp/agent-env.sh\n"
+              + 'if [ -n "${AGENT_CMD:-}" ]; then set +u; eval "$AGENT_CMD"; fi\n'
               + 'if [ -n "${AGENT_HOLD:-}" ]; then echo "agent shell ready for ${AGENT_HOLD}s"; sleep "$AGENT_HOLD"; fi\n')
     print(json.dumps(taskdef(f"{prefix}-{agent}", {
         "name": "agent",

@@ -444,7 +444,7 @@ Costs and caveats:
       (`checks/3c-forward/`)
 - [x] The signature replay window: about 5 minutes. One signature, sent through the gateway once a
       minute with a fresh JWT, was accepted at 0–4 min and rejected from 5 min (2026-12-02,
-      walkthrough step 3.8).
+      the old 5b walkthrough step 3.8, now `walkthrough.md` 7.9).
 - [x] The full flow on ECS, with the endpoint security group admitting only the gateway
       (2026-12-02, `ecs/demo.sh 5b`). Includes `GetApiKey` through the endpoint with
       `aws:SourceVpce`, and CloudTrail attribution to the agent's own role session.

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 746" width="1020" height="746" role="img" aria-label="Model 5b request flow: the agent signs the broker request with its own task role's keys and sends the gateway its JWT, the signature headers, and the signed body. agentgateway-5b, which has no AWS credentials, checks the JWT, allow list and body, and sends the agent's signed request through the VPC endpoint. The broker checks the signature, the agent tag and aws:SourceVpce, and the gateway injects the token upstream.">
+<style>
+text{white-space:pre;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2328}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.n{font-size:12px}.mu{fill:#59636e}.b{font-weight:600}.t{font-size:16px;font-weight:600}
+.h{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#8c959f}.note{fill:#ffffff;stroke:#8c959f;stroke-dasharray:3 3}
+.ln{stroke:#1f2328;stroke-width:1.25;fill:none}.ret{stroke-dasharray:5 4}.life{stroke:#8c959f;stroke-dasharray:4 5}
+.cr{stroke:#0969da;stroke-width:2;fill:none}.crt{fill:#0969da}
+.ah{fill:#1f2328}.ahc{fill:#0969da}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}.mu{fill:#9198a1}.h{stroke:#0d1117}.bg{fill:#0d1117}
+.box{fill:#161b22;stroke:#656c76}.note{fill:#0d1117;stroke:#656c76}
+.ln{stroke:#e6edf3}.life{stroke:#656c76}.ah{fill:#e6edf3}
+.cr{stroke:#4493f8}.crt{fill:#4493f8}.ahc{fill:#4493f8}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ahc"/></marker>
+</defs>
+<rect class="bg" width="1020" height="746"/>
+<text x="20" y="28" class="t">Model 5b: the agent signs, the gateway sends (step 6)</text>
+
+<!-- participants -->
+<rect class="box" x="20" y="44" width="180" height="52" rx="6"/>
+<text x="110" y="66" text-anchor="middle" class="b">billing-agent task</text>
+<text x="110" y="84" text-anchor="middle" class="m mu">role agwcb-billing-agent</text>
+<rect class="box" x="340" y="44" width="180" height="52" rx="6"/>
+<text x="430" y="66" text-anchor="middle" class="b">agentgateway-5b</text>
+<text x="430" y="84" text-anchor="middle" class="n mu">no task role, no AWS keys</text>
+<rect class="box" x="650" y="44" width="200" height="52" rx="6"/>
+<text x="750" y="66" text-anchor="middle" class="b">Credential Broker</text>
+<text x="750" y="84" text-anchor="middle" class="n mu">via its private VPC endpoint</text>
+<rect class="box" x="870" y="44" width="130" height="52" rx="6"/>
+<text x="935" y="66" text-anchor="middle" class="b">mock SaaS</text>
+<text x="935" y="84" text-anchor="middle" class="n mu">orders API</text>
+
+<line class="life" x1="110" y1="96" x2="110" y2="696"/>
+<line class="life" x1="430" y1="96" x2="430" y2="696"/>
+<line class="life" x1="750" y1="96" x2="750" y2="696"/>
+<line class="life" x1="935" y1="96" x2="935" y2="696"/>
+
+<!-- 1, 2: inside the agent's task -->
+<rect class="note" x="16" y="116" width="250" height="90" rx="4"/>
+<text x="28" y="136" class="n">1  get a JWT, as in model 2</text>
+<text x="28" y="155" class="n">2  SigV4-sign POST /oauth2/token</text>
+<text x="44" y="173" class="n">for Host = the endpoint's name,</text>
+<text x="44" y="191" class="n">with the task role's own keys</text>
+
+<!-- 3: the request -->
+<line class="ln" x1="110" y1="276" x2="430" y2="276" marker-end="url(#a)"/>
+<text x="270" y="238" text-anchor="middle" class="h">3  GET /orders, Bearer &lt;JWT&gt;</text>
+<text x="270" y="253" text-anchor="middle" class="m h">x-agent-amz-date, -security-token,</text>
+<text x="270" y="268" text-anchor="middle" class="m h">-authorization, -body (signed bytes)</text>
+
+<rect class="note" x="325" y="290" width="210" height="46" rx="4"/>
+<text x="430" y="309" text-anchor="middle" class="n">verify JWT, allow list ✓</text>
+<text x="430" y="327" text-anchor="middle" class="n">signed body = route's request ✓</text>
+
+<!-- 4: the broker call -->
+<line class="ln" x1="430" y1="392" x2="750" y2="392" marker-end="url(#a)"/>
+<text x="590" y="369" text-anchor="middle" class="h">4  POST /oauth2/token via the endpoint</text>
+<text x="590" y="384" text-anchor="middle" class="n mu h">the agent's signature and body, unchanged</text>
+
+<rect class="note" x="632" y="406" width="236" height="64" rx="4"/>
+<text x="750" y="425" text-anchor="middle" class="n">signature valid, under 5 min ✓</text>
+<text x="750" y="443" text-anchor="middle" class="n">IAM: provider tag = role tag ✓</text>
+<text x="750" y="461" text-anchor="middle" class="n">IAM: aws:SourceVpce = endpoint ✓</text>
+
+<!-- 5, 6: the credential -->
+<line class="cr ret" x1="750" y1="524" x2="430" y2="524" marker-end="url(#c)"/>
+<text x="590" y="501" text-anchor="middle" class="crt h">5  access token</text>
+<text x="590" y="516" text-anchor="middle" class="n mu h">not cached: each call needs a new signature</text>
+
+<line class="cr" x1="430" y1="590" x2="935" y2="590" marker-end="url(#c)"/>
+<text x="590" y="552" text-anchor="middle" class="crt h">6  GET /orders</text>
+<text x="590" y="567" text-anchor="middle" class="m crt h">Authorization: Bearer &lt;token&gt;</text>
+<text x="590" y="582" text-anchor="middle" class="n mu h">x-agent-amz-* headers stripped</text>
+
+<!-- 7, 8: the response -->
+<line class="ln ret" x1="935" y1="634" x2="430" y2="634" marker-end="url(#a)"/>
+<text x="842" y="626" text-anchor="middle" class="h">7  200 + orders</text>
+
+<line class="ln ret" x1="430" y1="680" x2="110" y2="680" marker-end="url(#a)"/>
+<text x="270" y="672" text-anchor="middle" class="h">8  200 + orders, never the token</text>
+
+<text x="20" y="728" class="n mu">Blue: the credential. The agent's secret key stays in its task; the gateway holds no AWS keys. Neither can get a credential alone.</text>
+</svg>

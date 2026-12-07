@@ -9,6 +9,7 @@
 #                            whose `agent` tag equals the session's `agent` tag.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
+: "${OPERATOR_ROLE_PATTERN:?not set: sign in with aws sso login, or set it (see aws/env.sh)}"
 
 TAGS="Key=${PROJECT_TAG_KEY},Value=${PROJECT_TAG_VALUE}"
 

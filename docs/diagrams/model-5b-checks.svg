@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 500" width="1020" height="500" role="img" aria-label="Model 5b, where each attempt in step 7 is stopped: a JWT without a signature, a body the route doesn't allow, a duplicate key, and research-agent are stopped by agentgateway-5b; a missing signature, a sent body that differs from the signed one, and a replay after 5 minutes are stopped by the broker's signature check; research-agent on a route with no checks is stopped by IAM. Sending the signed request to the endpoint directly times out; calling the public endpoint is denied by IAM.">
+<style>
+text{white-space:pre;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2328}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.n{font-size:12px}.mu{fill:#59636e}.b{font-weight:600}.t{font-size:16px;font-weight:600}
+.h{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#8c959f}.grp{fill:none;stroke:#8c959f;stroke-dasharray:6 4}
+.ln{stroke:#1f2328;stroke-width:1.25;fill:none}.ah{fill:#1f2328}
+.no{fill:#cf222e}.wall{stroke:#cf222e;stroke-width:4}.ok{fill:#1a7f37}
+.nob{fill:#cf222e;fill-opacity:.07;stroke:#cf222e;stroke-opacity:.55}
+.okb{fill:#1a7f37;fill-opacity:.07;stroke:#1a7f37;stroke-opacity:.55}
+@media (prefers-color-scheme:dark){
+text{fill:#e6edf3}.mu{fill:#9198a1}.h{stroke:#0d1117}.bg{fill:#0d1117}
+.box{fill:#161b22;stroke:#656c76}.grp{stroke:#656c76}.ln{stroke:#e6edf3}.ah{fill:#e6edf3}
+.no{fill:#f85149}.wall{stroke:#f85149}.ok{fill:#3fb950}
+.nob{fill:#f85149;stroke:#f85149}.okb{fill:#3fb950;stroke:#3fb950}}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="ah"/></marker>
+</defs>
+<rect class="bg" width="1020" height="500"/>
+<text x="20" y="28" class="t">Model 5b: where each attempt is stopped (step 7)</text>
+
+<!-- the request path -->
+<rect class="grp" x="206" y="40" width="196" height="92" rx="8"/>
+<text x="218" y="57" class="n mu">agentgateway-5b</text>
+<rect class="grp" x="408" y="40" width="404" height="92" rx="8"/>
+<text x="420" y="57" class="n mu">Credential Broker, through the VPC endpoint</text>
+
+<rect class="box" x="20" y="70" width="160" height="48" rx="6"/>
+<text x="100" y="89" text-anchor="middle" class="b">agent</text>
+<text x="100" y="107" text-anchor="middle" class="n mu">signs, then sends</text>
+<rect class="box" x="220" y="70" width="170" height="48" rx="6"/>
+<text x="305" y="89" text-anchor="middle" class="b">request allowed?</text>
+<text x="305" y="107" text-anchor="middle" class="n mu">JWT, allow list, body</text>
+<rect class="box" x="420" y="70" width="170" height="48" rx="6"/>
+<text x="505" y="89" text-anchor="middle" class="b">signature valid?</text>
+<text x="505" y="107" text-anchor="middle" class="n mu">and under 5 min old</text>
+<rect class="box" x="630" y="70" width="170" height="48" rx="6"/>
+<text x="715" y="89" text-anchor="middle" class="b">IAM allows?</text>
+<text x="715" y="107" text-anchor="middle" class="n mu">agent tag, endpoint</text>
+<rect class="box" x="840" y="70" width="150" height="48" rx="6"/>
+<text x="915" y="89" text-anchor="middle" class="b">mock SaaS</text>
+<text x="915" y="107" text-anchor="middle" class="n mu">credential injected</text>
+
+<line class="ln" x1="180" y1="94" x2="220" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="390" y1="94" x2="420" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="590" y1="94" x2="630" y2="94" marker-end="url(#a)"/>
+<line class="ln" x1="800" y1="94" x2="840" y2="94" marker-end="url(#a)"/>
+
+<!-- stopped by the gateway -->
+<rect class="nob" x="220" y="150" width="170" height="46" rx="5"/>
+<text x="232" y="169" class="n"><tspan class="b">7.1</tspan>  JWT only</text>
+<text x="232" y="187" class="n no">403 authorization failed</text>
+<rect class="nob" x="220" y="204" width="170" height="46" rx="5"/>
+<text x="232" y="223" class="n"><tspan class="b">7.2</tspan>  signed orders/write</text>
+<text x="232" y="241" class="n no">403 body not allowed</text>
+<rect class="nob" x="220" y="258" width="170" height="46" rx="5"/>
+<text x="232" y="277" class="n"><tspan class="b">7.3</tspan>  duplicate provider key</text>
+<text x="232" y="295" class="n no">403 body not allowed</text>
+<rect class="nob" x="220" y="312" width="170" height="46" rx="5"/>
+<text x="232" y="331" class="n"><tspan class="b">7.5</tspan>  research-agent</text>
+<text x="232" y="349" class="n no">403 not on the allow list</text>
+
+<!-- stopped by the signature check -->
+<rect class="nob" x="420" y="150" width="170" height="46" rx="5"/>
+<text x="432" y="169" class="n"><tspan class="b">7.1</tspan>  body, no signature</text>
+<text x="432" y="187" class="n no">403 no signature</text>
+<rect class="nob" x="420" y="204" width="170" height="46" rx="5"/>
+<text x="432" y="223" class="n"><tspan class="b">7.4</tspan>  sent ≠ signed body</text>
+<text x="432" y="241" class="n no">403 signature mismatch</text>
+<rect class="nob" x="420" y="258" width="170" height="46" rx="5"/>
+<text x="432" y="277" class="n"><tspan class="b">7.9</tspan>  replay at 5+ min</text>
+<text x="432" y="295" class="n no">403 signature too old</text>
+
+<!-- stopped by IAM -->
+<rect class="nob" x="630" y="150" width="170" height="64" rx="5"/>
+<text x="642" y="169" class="n"><tspan class="b">7.6</tspan>  research-agent on a</text>
+<text x="642" y="187" class="n">route with no checks</text>
+<text x="642" y="205" class="n no">403 AccessDenied</text>
+
+<!-- got through -->
+<rect class="okb" x="830" y="150" width="170" height="100" rx="5"/>
+<text x="842" y="169" class="n ok b">200</text>
+<text x="842" y="187" class="n"><tspan class="b">6.3</tspan>  billing, small signer</text>
+<text x="842" y="205" class="n"><tspan class="b">6.4</tspan>  billing, boto3</text>
+<text x="842" y="223" class="n"><tspan class="b">6.5</tspan>  research, /search</text>
+<text x="842" y="241" class="n"><tspan class="b">7.9</tspan>  replay, first 5 min</text>
+
+<!-- going around the gateway -->
+<polyline class="ln" points="100,118 100,456 699,456" marker-end="url(#a)"/>
+<line class="ln" x1="100" y1="398" x2="484" y2="398" marker-end="url(#a)"/>
+
+<line class="wall" x1="490" y1="384" x2="490" y2="412"/>
+<text x="116" y="390" class="h"><tspan class="b">7.7</tspan>  send the signed request to the endpoint</text>
+<text x="480" y="418" text-anchor="end" class="n no h">timeout: only agentgateway-5b may connect</text>
+
+<line class="wall" x1="705" y1="442" x2="705" y2="470"/>
+<text x="116" y="448" class="h"><tspan class="b">7.8</tspan>  call the public broker endpoint</text>
+<text x="695" y="476" text-anchor="end" class="n no h">AccessDenied: not through the endpoint</text>
+</svg>
